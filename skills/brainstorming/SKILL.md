@@ -1,23 +1,40 @@
 ---
 name: brainstorming
-description: "You MUST use this before any creative work - creating features, building components, adding functionality, or modifying behavior. Explores user intent, requirements and design before implementation."
+description: Use when the user has an open-ended idea ("let's build/design X") and you need to explore requirements, constraints, and approach before implementation. Skip for mechanical tasks and well-specified work.
 ---
 
 # Brainstorming Ideas Into Designs
 
-Help turn ideas into fully formed designs and specs through natural collaborative dialogue.
+Help turn open-ended ideas into fully formed designs and specs through natural collaborative dialogue.
 
 Start by understanding the current project context, then ask questions one at a time to refine the idea. Once you understand what you're building, present the design and get user approval.
 
-<HARD-GATE>
-Do NOT invoke any implementation skill, write any code, scaffold any project, or take any implementation action until you have presented a design and the user has approved it. This applies to EVERY project regardless of perceived simplicity.
-</HARD-GATE>
+## When to skip this skill
+
+Brainstorming is for genuinely open-ended design work. If any of the following are true, do **not** invoke this skill — just do the work (or invoke `subagent-driven-development` for multi-step plans the user already specified):
+
+- **Mechanical edit:** typo fix, rename, formatting change, dependency bump, config tweak
+- **Single-line or single-file change** with obvious intent
+- **Well-specified task:** the user already told you what to build, the file paths, and the acceptance criteria
+- **Refactor of existing code** where the shape of the change is clear from the code
+- **Bug fix** where the diagnosis is in hand (use `systematic-debugging` if the diagnosis isn't)
+- **Routine maintenance:** updating tests for a moved file, adjusting an import path, etc.
+
+You are trusted to judge. The goal is to brainstorm when it adds value, not as ceremony.
 
 **You MUST NOT call `EnterPlanMode` or `ExitPlanMode` during this skill.** This skill operates in normal mode. Plan mode restricts Write/Edit tools and has no clean exit. Use the writing-plans skill for structured planning instead.
 
-## Anti-Pattern: "This Is Too Simple To Need A Design"
+## When brainstorming IS the right tool
 
-Every project goes through this process. A todo list, a single-function utility, a config change — all of them. "Simple" projects are where unexamined assumptions cause the most wasted work. The design can be short (a few sentences for truly simple projects), but you MUST present it and get approval.
+Reach for it when:
+
+- The user said "let's design", "how should we approach", "what's the best way to", or similar exploratory phrasing
+- The task involves multiple independent subsystems and needs decomposition
+- Requirements are ambiguous, contradictory, or have non-obvious trade-offs
+- The user has a problem but no proposed solution yet
+- You'd otherwise be guessing at intent
+
+For these cases, present a design and get user approval before implementing.
 
 ## Checklist
 

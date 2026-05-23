@@ -5,11 +5,21 @@ description: Use when executing implementation plans with independent tasks in t
 
 # Subagent-Driven Development
 
-Execute plan by dispatching fresh subagent per task, with two-stage review after each: spec compliance review first, then code quality review.
+Execute plan by dispatching fresh subagent per task, with a combined review after each. Escalate to a two-stage review (spec compliance then code quality) only when the task is large or on a critical path.
 
 **Why subagents:** You delegate tasks to specialized agents with isolated context. By precisely crafting their instructions and context, you ensure they stay focused and succeed at their task. They should never inherit your session's context or history — you construct exactly what they need. This also preserves your own context for coordination work.
 
-**Core principle:** Fresh subagent per task + two-stage review (spec then quality) = high quality, fast iteration
+**Core principle:** Fresh subagent per task + right-sized review = high quality, fast iteration
+
+## Reviewer policy
+
+- **Default: ONE combined reviewer** per task. The combined reviewer checks both spec compliance and code quality in a single pass. Use the combined prompt at `skills/subagent-driven-development/combined-reviewer-prompt.md` (or, if absent, dispatch a single reviewer with both the spec-reviewer and code-quality-reviewer rubrics).
+- **Escalate to two reviewers** (spec compliance first, then code quality) only when ANY of:
+  - Task touched **more than 5 files**
+  - Task is on a critical path (auth, payments, data migrations, schema changes, gate logic)
+  - The first reviewer's pass surfaced architectural concerns (not just nits)
+  - User explicitly asks for the deeper review
+- **Fix-loop cap: 2 iterations.** If the reviewer is still flagging issues after the implementer has tried to fix twice, stop the loop and surface to the user rather than re-spinning. Two-iteration cap applies per reviewer stage.
 
 **Continuous execution:** Do not pause to check in with your human partner between tasks. Execute all tasks from the plan without stopping. The only reasons to stop are: BLOCKED status you cannot resolve, ambiguity that genuinely prevents progress, or all tasks complete. "Should I continue?" prompts and progress summaries waste their time — they asked you to execute the plan, so execute it.
 
@@ -47,42 +57,42 @@ digraph process {
 
     subgraph cluster_per_task {
         label="Per Task";
-        "Dispatch implementer subagent (skills/subagent-driven-development/implementer-prompt.md)" [shape=box];
-        "Implementer subagent asks questions?" [shape=diamond];
-        "Answer questions, provide context" [shape=box];
-        "Implementer subagent implements, tests, commits, self-reviews" [shape=box];
-        "Dispatch spec reviewer subagent (skills/subagent-driven-development/spec-reviewer-prompt.md)" [shape=box];
-        "Spec reviewer subagent confirms code matches spec?" [shape=diamond];
-        "Implementer subagent fixes spec gaps" [shape=box];
-        "Dispatch code quality reviewer subagent (skills/subagent-driven-development/code-quality-reviewer-prompt.md)" [shape=box];
-        "Code quality reviewer subagent approves?" [shape=diamond];
-        "Implementer subagent fixes quality issues" [shape=box];
-        "TaskUpdate: mark task completed" [shape=box];
+        "Dispatch implementer subagent" [shape=box];
+        "Implementer asks questions?" [shape=diamond];
+        "Answer, provide context" [shape=box];
+        "Implementer implements, tests, commits, self-reviews" [shape=box];
+        "Needs split review? (>5 files OR critical path)" [shape=diamond];
+        "Dispatch combined reviewer" [shape=box];
+        "Dispatch spec reviewer, then quality reviewer" [shape=box];
+        "Reviewer approves? (cap: 2 fix-loops)" [shape=diamond];
+        "Implementer fixes issues" [shape=box];
+        "TaskUpdate: mark completed" [shape=box];
+        "Surface to user (loop cap hit)" [shape=box style=filled fillcolor=lightyellow];
     }
 
-    "Read plan, extract tasks, TaskCreate for each with full text" [shape=box];
+    "Read plan or take tasks from context" [shape=box];
     "More tasks remain?" [shape=diamond];
-    "Dispatch final code reviewer subagent for entire implementation" [shape=box];
-    "Use superpowers-extended-cc:finishing-a-development-branch" [shape=box style=filled fillcolor=lightgreen];
+    "Optional: final code reviewer for whole branch" [shape=box];
+    "Optional: finishing-a-development-branch" [shape=box style=filled fillcolor=lightgreen];
 
-    "Read plan, extract tasks, TaskCreate for each with full text" -> "Dispatch implementer subagent (skills/subagent-driven-development/implementer-prompt.md)";
-    "Dispatch implementer subagent (skills/subagent-driven-development/implementer-prompt.md)" -> "Implementer subagent asks questions?";
-    "Implementer subagent asks questions?" -> "Answer questions, provide context" [label="yes"];
-    "Answer questions, provide context" -> "Dispatch implementer subagent (skills/subagent-driven-development/implementer-prompt.md)";
-    "Implementer subagent asks questions?" -> "Implementer subagent implements, tests, commits, self-reviews" [label="no"];
-    "Implementer subagent implements, tests, commits, self-reviews" -> "Dispatch spec reviewer subagent (skills/subagent-driven-development/spec-reviewer-prompt.md)";
-    "Dispatch spec reviewer subagent (skills/subagent-driven-development/spec-reviewer-prompt.md)" -> "Spec reviewer subagent confirms code matches spec?";
-    "Spec reviewer subagent confirms code matches spec?" -> "Implementer subagent fixes spec gaps" [label="no"];
-    "Implementer subagent fixes spec gaps" -> "Dispatch spec reviewer subagent (skills/subagent-driven-development/spec-reviewer-prompt.md)" [label="re-review"];
-    "Spec reviewer subagent confirms code matches spec?" -> "Dispatch code quality reviewer subagent (skills/subagent-driven-development/code-quality-reviewer-prompt.md)" [label="yes"];
-    "Dispatch code quality reviewer subagent (skills/subagent-driven-development/code-quality-reviewer-prompt.md)" -> "Code quality reviewer subagent approves?";
-    "Code quality reviewer subagent approves?" -> "Implementer subagent fixes quality issues" [label="no"];
-    "Implementer subagent fixes quality issues" -> "Dispatch code quality reviewer subagent (skills/subagent-driven-development/code-quality-reviewer-prompt.md)" [label="re-review"];
-    "Code quality reviewer subagent approves?" -> "TaskUpdate: mark task completed" [label="yes"];
-    "TaskUpdate: mark task completed" -> "More tasks remain?";
-    "More tasks remain?" -> "Dispatch implementer subagent (skills/subagent-driven-development/implementer-prompt.md)" [label="yes"];
-    "More tasks remain?" -> "Dispatch final code reviewer subagent for entire implementation" [label="no"];
-    "Dispatch final code reviewer subagent for entire implementation" -> "Use superpowers-extended-cc:finishing-a-development-branch";
+    "Read plan or take tasks from context" -> "Dispatch implementer subagent";
+    "Dispatch implementer subagent" -> "Implementer asks questions?";
+    "Implementer asks questions?" -> "Answer, provide context" [label="yes"];
+    "Answer, provide context" -> "Dispatch implementer subagent";
+    "Implementer asks questions?" -> "Implementer implements, tests, commits, self-reviews" [label="no"];
+    "Implementer implements, tests, commits, self-reviews" -> "Needs split review? (>5 files OR critical path)";
+    "Needs split review? (>5 files OR critical path)" -> "Dispatch combined reviewer" [label="no (default)"];
+    "Needs split review? (>5 files OR critical path)" -> "Dispatch spec reviewer, then quality reviewer" [label="yes"];
+    "Dispatch combined reviewer" -> "Reviewer approves? (cap: 2 fix-loops)";
+    "Dispatch spec reviewer, then quality reviewer" -> "Reviewer approves? (cap: 2 fix-loops)";
+    "Reviewer approves? (cap: 2 fix-loops)" -> "Implementer fixes issues" [label="no, under cap"];
+    "Implementer fixes issues" -> "Reviewer approves? (cap: 2 fix-loops)" [label="re-review"];
+    "Reviewer approves? (cap: 2 fix-loops)" -> "Surface to user (loop cap hit)" [label="no, cap hit"];
+    "Reviewer approves? (cap: 2 fix-loops)" -> "TaskUpdate: mark completed" [label="yes"];
+    "TaskUpdate: mark completed" -> "More tasks remain?";
+    "More tasks remain?" -> "Dispatch implementer subagent" [label="yes"];
+    "More tasks remain?" -> "Optional: final code reviewer for whole branch" [label="no"];
+    "Optional: final code reviewer for whole branch" -> "Optional: finishing-a-development-branch";
 }
 ```
 
@@ -129,8 +139,9 @@ Implementer subagents report one of four statuses. Handle each appropriately:
 ## Prompt Templates
 
 - `skills/subagent-driven-development/implementer-prompt.md` - Dispatch implementer subagent
-- `skills/subagent-driven-development/spec-reviewer-prompt.md` - Dispatch spec compliance reviewer subagent
-- `skills/subagent-driven-development/code-quality-reviewer-prompt.md` - Dispatch code quality reviewer subagent
+- `skills/subagent-driven-development/combined-reviewer-prompt.md` - **DEFAULT** — single reviewer covering spec compliance + code quality
+- `skills/subagent-driven-development/spec-reviewer-prompt.md` - Spec compliance only (use when escalating to split review)
+- `skills/subagent-driven-development/code-quality-reviewer-prompt.md` - Code quality only (use when escalating to split review)
 
 ## Example Workflow
 
@@ -244,17 +255,16 @@ Done!
 
 **Never:**
 - Start implementation on main/master branch without explicit user consent
-- Skip reviews (spec compliance OR code quality)
-- Proceed with unfixed issues
+- Skip the reviewer entirely (combined OR split — at least one review per task)
+- Proceed with unfixed CRITICAL issues (nits are fine to defer)
 - Dispatch multiple implementation subagents in parallel (conflicts)
 - Make subagent read plan file (provide full text instead)
 - Skip scene-setting context (subagent needs to understand where task fits)
 - Ignore subagent questions (answer before letting them proceed)
-- Accept "close enough" on spec compliance (spec reviewer found issues = not done)
-- Skip review loops (reviewer found issues = implementer fixes = review again)
-- Let implementer self-review replace actual review (both are needed)
-- **Start code quality review before spec compliance is ✅** (wrong order)
-- Move to next task while either review has open issues
+- Let implementer self-review replace actual review
+- When using SPLIT review: start code quality review before spec compliance is ✅ (wrong order)
+- Move to next task while review has unaddressed critical issues
+- Exceed the 2-iteration fix-loop cap silently — surface to user instead
 
 **If subagent asks questions:**
 - Answer clearly and completely

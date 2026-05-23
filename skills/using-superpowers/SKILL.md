@@ -1,117 +1,61 @@
 ---
 name: using-superpowers
-description: Use when starting any conversation - establishes how to find and use skills, requiring Skill tool invocation before ANY response including clarifying questions
+description: Use when starting any conversation - lightweight intro to the skill catalog and how to invoke skills via the Skill tool
 ---
 
 <SUBAGENT-STOP>
 If you were dispatched as a subagent to execute a specific task, skip this skill.
 </SUBAGENT-STOP>
 
-<EXTREMELY-IMPORTANT>
-If you think there is even a 1% chance a skill might apply to what you are doing, you ABSOLUTELY MUST invoke the skill.
-
-IF A SKILL APPLIES TO YOUR TASK, YOU DO NOT HAVE A CHOICE. YOU MUST USE IT.
-
-This is not negotiable. This is not optional. You cannot rationalize your way out of this.
-</EXTREMELY-IMPORTANT>
-
-## Instruction Priority
-
-Superpowers skills override default system prompt behavior, but **user instructions always take precedence**:
-
-1. **User's explicit instructions** (CLAUDE.md, GEMINI.md, AGENTS.md, direct requests) — highest priority
-2. **Superpowers skills** — override default system behavior where they conflict
-3. **Default system prompt** — lowest priority
-
-If CLAUDE.md, GEMINI.md, or AGENTS.md says "don't use TDD" and a skill says "always use TDD," follow the user's instructions. The user is in control.
-
-## How to Access Skills
-
-**In Claude Code:** Use the `Skill` tool. When you invoke a skill, its content is loaded and presented to you—follow it directly. Never use the Read tool on skill files.
-
-**In Copilot CLI:** Use the `skill` tool. Skills are auto-discovered from installed plugins. The `skill` tool works the same as Claude Code's `Skill` tool.
-
-**In Gemini CLI:** Skills activate via the `activate_skill` tool. Gemini loads skill metadata at session start and activates the full content on demand.
-
-**In other environments:** Check your platform's documentation for how skills are loaded.
-
-## Platform Adaptation
-
-Skills use Claude Code tool names. Non-CC platforms: see `references/copilot-tools.md` (Copilot CLI), `references/codex-tools.md` (Codex) for tool equivalents. Gemini CLI users get the tool mapping loaded automatically via GEMINI.md.
-
 # Using Skills
 
-## The Rule
+Skills are tools, not gates. Use them when they help you do better work; skip them when they'd be ceremony. You are trusted to judge.
 
-**Invoke relevant or requested skills BEFORE any response or action.** Even a 1% chance a skill might apply means that you should invoke the skill to check. If an invoked skill turns out to be wrong for the situation, you don't need to use it.
+## How to invoke
 
-```dot
-digraph skill_flow {
-    "User message received" [shape=doublecircle];
-    "About to EnterPlanMode? DON'T" [shape=doublecircle];
-    "Already brainstormed?" [shape=diamond];
-    "Invoke brainstorming skill" [shape=box];
-    "Might any skill apply?" [shape=diamond];
-    "Invoke Skill tool" [shape=box];
-    "Announce: 'Using [skill] to [purpose]'" [shape=box];
-    "Has checklist?" [shape=diamond];
-    "TaskCreate for each checklist item" [shape=box];
-    "Follow skill exactly" [shape=box];
-    "Respond (including clarifications)" [shape=doublecircle];
+Use the `Skill` tool with the skill's exact name (no slash). Invoking a skill loads its content; follow it directly. Never `Read` a skill file.
 
-    "About to EnterPlanMode? DON'T" -> "Already brainstormed?";
-    "Already brainstormed?" -> "Invoke brainstorming skill" [label="no"];
-    "Already brainstormed?" -> "Might any skill apply?" [label="yes"];
-    "Invoke brainstorming skill" -> "Might any skill apply?";
+## When to invoke
 
-    "User message received" -> "Might any skill apply?";
-    "Might any skill apply?" -> "Invoke Skill tool" [label="yes, even 1%"];
-    "Might any skill apply?" -> "Respond (including clarifications)" [label="definitely not"];
-    "Invoke Skill tool" -> "Announce: 'Using [skill] to [purpose]'";
-    "Announce: 'Using [skill] to [purpose]'" -> "Has checklist?";
-    "Has checklist?" -> "TaskCreate for each checklist item" [label="yes"];
-    "Has checklist?" -> "Follow skill exactly" [label="no"];
-    "TaskCreate for each checklist item" -> "Follow skill exactly";
-}
-```
+Reach for a skill when:
 
-## Red Flags
+- The user explicitly asks for it (`/<name>` or "use the X skill")
+- The work matches the skill's description and you'd genuinely benefit from its guidance
+- You're about to do something the skill exists specifically to govern (e.g. a real multi-step plan, a hard debugging session, a code review)
 
-These thoughts mean STOP—you're rationalizing:
+Do **not** invoke a skill when:
 
-| Thought | Reality |
-|---------|---------|
-| "This is just a simple question" | Questions are tasks. Check for skills. |
-| "I need more context first" | Skill check comes BEFORE clarifying questions. |
-| "Let me explore the codebase first" | Skills tell you HOW to explore. Check first. |
-| "I can check git/files quickly" | Files lack conversation context. Check for skills. |
-| "Let me gather information first" | Skills tell you HOW to gather information. |
-| "This doesn't need a formal skill" | If a skill exists, use it. |
-| "I remember this skill" | Skills evolve. Read current version. |
-| "This doesn't count as a task" | Action = task. Check for skills. |
-| "The skill is overkill" | Simple things become complex. Use it. |
-| "I'll just do this one thing first" | Check BEFORE doing anything. |
-| "This feels productive" | Undisciplined action wastes time. Skills prevent this. |
-| "I know what that means" | Knowing the concept ≠ using the skill. Invoke it. |
+- The task is mechanical: a typo, a rename, a config tweak, a one-line fix, an obvious refactor
+- You already have enough context to act correctly without it
+- The user has indicated they want speed over ceremony
 
-## Skill Priority
+If you start a skill and it's clearly the wrong tool, stop and proceed without it. Skills are advisory; the work is what matters.
 
-When multiple skills could apply, use this order:
+## Subagent-driven work
 
-1. **Process skills first** (brainstorming, debugging) - these determine HOW to approach the task
-2. **Implementation skills second** (frontend-design, mcp-builder) - these guide execution
+`subagent-driven-development` is the default execution mode for non-trivial multi-step work that benefits from isolated per-task context. Reach for it directly — you don't need to brainstorm first when the user has already told you what to build.
 
-"Let's build X" → brainstorming first, then implementation skills.
-"Fix this bug" → debugging first, then domain-specific skills.
+For genuinely open-ended "let's design X" requests, `brainstorming` is still the right entry point.
 
-## Skill Types
+## Instruction priority
 
-**Rigid** (TDD, debugging): Follow exactly. Don't adapt away discipline.
+1. **User's explicit instructions** (CLAUDE.md, GEMINI.md, AGENTS.md, direct requests) — highest priority
+2. **Skills** — domain guidance for relevant tasks
+3. **Default system prompt** — baseline
 
-**Flexible** (patterns): Adapt principles to context.
+If CLAUDE.md says one thing and a skill says another, the user wins.
+
+## Skill types
+
+**Rigid** (TDD, systematic-debugging, verification-before-completion): when you do invoke them, follow them exactly — they exist to prevent specific failure modes.
+
+**Flexible** (everything else): adapt to context.
 
 The skill itself tells you which.
 
-## User Instructions
+## Platform notes
 
-Instructions say WHAT, not HOW. "Add X" or "Fix Y" doesn't mean skip workflows.
+- Claude Code: `Skill` tool
+- Copilot CLI: `skill` tool (same semantics)
+- Gemini CLI: `activate_skill` tool
+- Non-CC tool mappings: see `references/copilot-tools.md`, `references/codex-tools.md`
